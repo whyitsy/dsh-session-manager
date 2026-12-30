@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session manager",
+    "description": "Adds a session management button to the Workspace header. Review hidden subagent and side-conversation sessions and archived sessions, delete cleanable hidden sessions in bulk, and permanently remove stored history with confirmation."
+  }
+}

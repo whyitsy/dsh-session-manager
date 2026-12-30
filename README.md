@@ -1,0 +1,69 @@
+# DSH Session Manager
+
+A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin (`dsh-plugin`) for reviewing hidden and archived sessions from the sidebar.
+
+English | [简体中文](README.zh.md)
+
+## Screenshots
+
+### Session manager
+
+![Session manager](docs/screenshots/session-manager-zh.png)
+
+### Archived sessions: unarchive or delete
+
+![Archived sessions](docs/screenshots/session-manager-archived-zh.png)
+
+### Delete session from the session menu
+
+![Delete session menu](docs/screenshots/session-delete-menu-zh.png)
+
+### Delete confirmation
+
+![Delete confirmation](docs/screenshots/session-delete-dialog-zh.png)
+
+## Features
+
+- Adds a **Session manager** button to the Workspace header.
+- **Hidden** tab lists subagent and side-conversation sessions that the sidebar hides.
+- **Archived** tab lists archived ordinary sessions.
+- Archived rows offer **Unarchive**; deletable rows offer **Delete**.
+- Every session action menu gains **Delete session** with a confirmation dialog.
+- Deletion is permanent, stops running work first, and removes the session's subagent and side-conversation descendants. Sessions that cannot be deleted explain why.
+
+## Install
+
+From DSH Web: open **Plugins → Add plugin** and enter the npm package name:
+
+```text
+@kakoyo/dsh-session-manager
+```
+
+Or from the CLI:
+
+```bash
+dsh plugin --profile web add @kakoyo/dsh-session-manager
+```
+
+Make sure **Session manager** is enabled in **Plugins**, then refresh the browser page. Installing from npm lets DSH check for newer versions in the Plugins page.
+
+The GitHub source is also supported, but its updates are manual:
+
+```text
+github:whyitsy/dsh-session-manager
+```
+
+Local development:
+
+```bash
+git clone https://github.com/whyitsy/dsh-session-manager.git
+dsh plugin --profile web add link:./dsh-session-manager
+```
+
+## Requirements
+
+- DeepSeek Harness `^0.4.1-alpha.1`
+
+## License
+
+MIT
