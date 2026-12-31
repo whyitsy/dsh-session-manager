@@ -25,8 +25,8 @@ English | [简体中文](README.zh.md)
 ## Features
 
 - Adds a **Session manager** button to the Workspace header.
-- **Hidden** tab lists subagent and side-conversation sessions that the sidebar hides.
-- **Archived** tab lists archived ordinary sessions.
+- **Unarchived** and **Archived** tabs list sessions in the sidebar, with hidden subagent and side-conversation sessions nested under their parent session.
+- Untitled hidden subagent sessions show their delegated task label as the title.
 - Archived rows offer **Unarchive**; deletable rows offer **Delete**.
 - Every session action menu gains **Delete session** with a confirmation dialog.
 - Deletion is permanent, stops running work first, and removes the session's subagent and side-conversation descendants. Sessions that cannot be deleted explain why.

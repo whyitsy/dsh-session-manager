@@ -27,6 +27,7 @@ function createHarness() {
     { id: 'sub1', cwd: '/project', createdAt: 30, origin: 'subagent', parentSession: 'root' },
     { id: 'side1', cwd: '/project', createdAt: 20, origin: 'side', parentSession: 'root' },
     { id: 'sub2', cwd: '/project', createdAt: 10, origin: 'subagent', parentSession: 'missing', delegationDepth: 1 },
+    { id: 'sub3', cwd: '/project', createdAt: 15, origin: 'subagent', parentSession: 'root', delegationDepth: 1 },
     { id: 'arch', cwd: '/project', createdAt: 0 },
   ]
   const titles = new Map([
@@ -39,10 +40,22 @@ function createHarness() {
   const agents = new Map([['side1', { status: 'running' }]])
   const deleteBlocked = new Set(['sub1'])
   const deleted = []
+  const emitted = []
+  const listeners = new Map()
   let route
   const ctx = {
     webServer: { register(value) { route = value; return () => {} } },
     effect(fn) { fn() },
+    on(name, listener) {
+      const list = listeners.get(name) ?? []
+      list.push(listener)
+      listeners.set(name, list)
+      return () => {}
+    },
+    emit(name, ...args) {
+      emitted.push({ name, args })
+      for (const listener of listeners.get(name) ?? []) listener(...args)
+    },
     get() { return undefined },
     logger: { warn() {} },
     workspaceRegistry: {
@@ -74,11 +87,16 @@ function createHarness() {
           value: { session: headers.find((header) => header.id === sessionId), ...(titles.has(sessionId) ? { title: { title: titles.get(sessionId) } } : {}) },
         }))
       },
+      async readSession(sessionId) {
+        return {
+          events: sessionId === 'sub3' ? [{ type: 'subagent/descriptor', data: { label: 'Review UI' } }] : [],
+        }
+      },
     },
     agents: { get(id) { return agents.get(id) } },
   }
   apply(ctx)
-  return { route, deleted }
+  return { route, deleted, emitted, emit: (name, payload) => ctx.emit(name, payload) }
 }
 
 async function call(route, method, path, body, peer = { principal: { kind: 'owner' } }) {
@@ -92,7 +110,7 @@ const harness = createHarness()
 const listed = await call(harness.route, 'GET', '/api/session-manager/sessions')
 assert.equal(listed.status, 200)
 const rows = new Map(listed.json.sessions.map((row) => [row.sessionId, row]))
-assert.deepEqual([...rows.keys()].sort(), ['arch', 'side1', 'sub1', 'sub2'])
+assert.deepEqual([...rows.keys()].sort(), ['arch', 'side1', 'sub1', 'sub2', 'sub3'])
 assert.equal(rows.get('root'), undefined)
 assert.equal(rows.get('sub1').blockedReason, 'creator')
 assert.equal(rows.get('sub1').deletable, false)
@@ -103,6 +121,7 @@ assert.equal(rows.get('side1').workspaceTitle, 'Project')
 assert.equal(rows.get('sub2').deletable, true)
 assert.equal(rows.get('sub2').parentExists, false)
 assert.equal(rows.get('arch').archived, true)
+assert.equal(rows.get('sub3').title, 'Review UI')
 assert.equal(listed.json.deleteSupported, true)
 
 const lookedUp = await call(harness.route, 'GET', '/api/session-manager/sessions?sessionId=root')
@@ -121,6 +140,9 @@ assert.equal(removed.json.results[1].error.code, 'creator')
 assert.equal(removed.json.results[2].error.code, 'not-found')
 assert.equal(removed.json.results.length, 3)
 assert.deepEqual(harness.deleted, ['side1'])
+
+harness.emit('workspace/session-deleted', { sessionIds: ['side1', 'sub3'] })
+assert.deepEqual(harness.emitted.filter((event) => event.name === 'api-session/removed').map((event) => event.args[0]), ['side1', 'sub3'])
 
 const bad = await call(harness.route, 'POST', '/api/session-manager/delete', { sessionIds: [] })
 assert.equal(bad.status, 400)

@@ -150,6 +150,43 @@ function persistenceSupportsDeletion(ctx) {
   }
 }
 
+async function fallbackTitle(ctx, sessionId) {
+  try {
+    const snapshot = await ctx.sessionQuery.readSession(sessionId);
+    const events = Array.isArray(snapshot.events) ? snapshot.events : [];
+    for (const event of events) {
+      if (event.type !== 'subagent/descriptor') continue;
+      const label = event.data && event.data.label;
+      if (typeof label === 'string' && label.trim() !== '') return label.trim();
+    }
+    let start = 0;
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+      if (events[index].type === 'session/end-seed') {
+        start = index + 1;
+        break;
+      }
+    }
+    for (let index = start; index < events.length; index += 1) {
+      const event = events[index];
+      if (event.type !== 'user/message') continue;
+      const content = event.data && Array.isArray(event.data.content) ? event.data.content : [];
+      const text = content
+        .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
+        .map((part) => part.text)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (text === '' || text.startsWith('<system-reminder>')) continue;
+      const cleaned = text.replace(/^Agent\s+.+?\s+sent a message:\s*/i, '').trim();
+      if (cleaned === '') continue;
+      return cleaned.length > 80 ? cleaned.slice(0, 80).trimEnd() + '…' : cleaned;
+    }
+  } catch {
+    // A missing or unreadable log leaves the row untitled.
+  }
+  return null;
+}
+
 async function listRows(ctx, options = {}) {
   const records = await ctx.sessionQuery.listSessions()
   const headers = records.map((record) => record.header)
@@ -181,6 +218,15 @@ async function listRows(ctx, options = {}) {
       if (result.status !== 'fulfilled') continue
       const title = result.value && result.value.title && result.value.title.title
       if (typeof title === 'string' && title !== '') titles.set(result.sessionId, title)
+    }
+  }
+  const untitledHidden = candidates.filter((record) => hiddenOrigin(record.header) && !titles.has(record.header.id))
+  if (untitledHidden.length > 0) {
+    const fallbacks = await Promise.all(untitledHidden.map(async (record) => (
+      [record.header.id, await fallbackTitle(ctx, record.header.id)]
+    )))
+    for (const [sessionId, title] of fallbacks) {
+      if (typeof title === 'string' && title !== '') titles.set(sessionId, title)
     }
   }
   const rows = candidates.map((record) => {
@@ -322,4 +368,8 @@ export function apply(ctx) {
       sendError(res, 404, 'not-found', 'not found')
     },
   }), 'session-manager: API')
+  ctx.on('workspace/session-deleted', ({ sessionIds }) => {
+    if (!Array.isArray(sessionIds)) return
+    for (const sessionId of sessionIds) ctx.emit('api-session/removed', sessionId)
+  })
 }

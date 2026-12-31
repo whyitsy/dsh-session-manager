@@ -12,17 +12,19 @@ window.__ModuleLoader__.load({
       open: 'Manage sessions',
       'menu.deleteSession': 'Delete session',
       title: 'Session manager',
-      subtitle: 'Review hidden subagent and side-conversation sessions, and archived sessions. Deletion permanently removes stored history and cannot be undone.',
+      subtitle: 'Review unarchived and archived sessions, including their hidden subagent and side-conversation descendants. Deletion permanently removes stored history and cannot be undone.',
       tabsLabel: 'Session categories',
-      'tab.hidden': 'Hidden',
+      'tab.unarchived': 'Unarchived',
       'tab.archived': 'Archived',
       loading: 'Loading sessions…',
       loadError: 'Could not load sessions.',
       loadErrorDetail: 'Could not load sessions: {message}',
       retry: 'Retry',
-      'empty.hidden': 'No hidden sessions.',
+      'empty.unarchived': 'No unarchived sessions.',
       'empty.archived': 'No archived sessions.',
       untitled: 'Untitled session',
+      'untitled.subagent': 'Untitled subagent',
+      'untitled.side': 'Untitled side conversation',
       'origin.subagent': 'Subagent',
       'origin.side': 'Side conversation',
       'badge.archived': 'Archived',
@@ -73,17 +75,19 @@ window.__ModuleLoader__.load({
       open: '会话管理',
       'menu.deleteSession': '删除会话',
       title: '会话管理',
-      subtitle: '查看隐藏的子代理会话、侧会话和已归档会话。删除会永久移除历史记录，且无法恢复。',
+      subtitle: '查看未归档与已归档会话，以及归属它们的隐藏子代理/侧会话。删除会永久移除历史记录，且无法恢复。',
       tabsLabel: '会话类别',
-      'tab.hidden': '隐藏会话',
+      'tab.unarchived': '未归档',
       'tab.archived': '已归档',
       loading: '正在加载会话…',
       loadError: '会话列表加载失败。',
       loadErrorDetail: '会话列表加载失败：{message}',
       retry: '重试',
-      'empty.hidden': '没有隐藏会话。',
+      'empty.unarchived': '没有未归档会话。',
       'empty.archived': '没有已归档会话。',
       untitled: '未命名会话',
+      'untitled.subagent': '未命名子代理',
+      'untitled.side': '未命名侧会话',
       'origin.subagent': '子代理',
       'origin.side': '侧会话',
       'badge.archived': '已归档',
@@ -292,6 +296,9 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-1);
+}
+.dsm-row-child {
+  background: var(--dsw-alias-bg-base);
 }
 .dsm-row-main {
   flex: 1 1 auto;
@@ -523,6 +530,13 @@ window.__ModuleLoader__.load({
       return (error && error.message) || t('error.failed');
     }
 
+    function rowTitle(row, t) {
+      if (row.title) return row.title;
+      if (row.origin === 'subagent') return t('untitled.subagent');
+      if (row.origin === 'side') return t('untitled.side');
+      return t('untitled');
+    }
+
     function ManagerIcon(props) {
       const size = typeof props.size === 'number' ? props.size : 16;
       return h('svg', {
@@ -562,7 +576,7 @@ window.__ModuleLoader__.load({
       const [loading, setLoading] = useState(false);
       const [loadError, setLoadError] = useState(null);
       const [deleteSupported, setDeleteSupported] = useState(true);
-      const [view, setView] = useState('hidden');
+      const [view, setView] = useState('unarchived');
       const [busy, setBusy] = useState(false);
       const [notice, setNotice] = useState(null);
       const [confirm, setConfirm] = useState(null);
@@ -572,7 +586,7 @@ window.__ModuleLoader__.load({
         setLoadError(null);
         setRows([]);
         try {
-          const payload = await apiRequest('/sessions');
+          const payload = await apiRequest('/sessions?all=1');
           setRows(Array.isArray(payload.sessions) ? payload.sessions : []);
           setDeleteSupported(payload.deleteSupported !== false);
         } catch (error) {
@@ -586,7 +600,7 @@ window.__ModuleLoader__.load({
         if (!open) return;
         setConfirm(null);
         setNotice(null);
-        setView('hidden');
+        setView('unarchived');
         void load();
       }, [open, load]);
 
@@ -672,14 +686,42 @@ window.__ModuleLoader__.load({
         }
       }, [open, confirm]);
 
-      const hiddenCount = useMemo(() => rows.filter((row) => row.hidden).length, [rows]);
-      const archivedCount = useMemo(() => rows.filter((row) => row.archived && !row.hidden).length, [rows]);
-      const visibleRows = useMemo(() => rows
-        .filter((row) => (view === 'hidden' ? row.hidden : row.archived && !row.hidden))
-        .slice()
-        .sort((left, right) => (right.createdAt || 0) - (left.createdAt || 0)), [rows, view]);
+      const tree = useMemo(() => {
+        const byId = new Map(rows.map((row) => [row.sessionId, row]));
+        const children = new Map();
+        const roots = [];
+        for (const row of rows) {
+          const parent = row.hidden && row.parentSessionId ? byId.get(row.parentSessionId) : undefined;
+          if (parent !== undefined) {
+            const list = children.get(parent.sessionId);
+            if (list === undefined) children.set(parent.sessionId, [row]);
+            else list.push(row);
+          } else {
+            roots.push(row);
+          }
+        }
+        const newestFirst = (left, right) => (right.createdAt || 0) - (left.createdAt || 0);
+        roots.sort(newestFirst);
+        for (const list of children.values()) list.sort(newestFirst);
+        return { roots, children };
+      }, [rows]);
+      const unarchivedCount = useMemo(() => tree.roots.filter((row) => !row.archived).length, [tree]);
+      const archivedCount = useMemo(() => tree.roots.filter((row) => row.archived).length, [tree]);
+      const visibleRows = useMemo(() => {
+        const out = [];
+        const seen = new Set();
+        const visit = (row, depth) => {
+          if (seen.has(row.sessionId)) return;
+          seen.add(row.sessionId);
+          out.push({ row, depth });
+          for (const child of tree.children.get(row.sessionId) ?? []) visit(child, depth + 1);
+        };
+        for (const root of tree.roots) {
+          if (view === 'archived' ? root.archived : !root.archived) visit(root, 0);
+        }
+        return out;
+      }, [tree, view]);
       const listReady = !loading && loadError === null;
-      const cleanable = useMemo(() => (listReady ? visibleRows.filter((row) => row.deletable) : []), [listReady, visibleRows]);
 
       const requestDelete = useCallback((ids, trigger) => {
         if (busy || loading || loadError !== null) return;
@@ -693,7 +735,7 @@ window.__ModuleLoader__.load({
           count: ids.length,
           running: selected.filter((row) => row.running).length,
           descendants: selected.reduce((sum, row) => sum + (row.descendantCount || 0), 0),
-          titles: selected.map((row) => row.title || t('untitled')),
+          titles: selected.map((row) => rowTitle(row, t)),
         });
       }, [busy, loadError, loading, rows, t]);
 
@@ -737,7 +779,7 @@ window.__ModuleLoader__.load({
         try {
           await props.unarchiveSession(row.sessionId);
           await load();
-          setNotice({ tone: 'success', key: 'unarchived', params: { title: row.title || t('untitled') } });
+          setNotice({ tone: 'success', key: 'unarchived', params: { title: rowTitle(row, t) } });
         } catch (error) {
           setNotice({ tone: 'error', key: 'unarchiveError', params: { message: localizedError(t, error) } });
         } finally {
@@ -769,12 +811,12 @@ window.__ModuleLoader__.load({
           },
         }, '×'));
 
-      const renderRow = (row) => {
+      const renderRow = (row, depth) => {
         const originLabel = row.origin === 'subagent' ? t('origin.subagent') : row.origin === 'side' ? t('origin.side') : null;
         const blockedHint = row.blockedReason === 'creator'
           ? t('blocked.creator.hint')
           : row.blockedReason === 'unsupported' ? t('blocked.unsupported.hint') : undefined;
-        const parentLabel = row.parentSessionId === null || row.parentSessionId === undefined
+        const parentLabel = depth > 0 || row.parentSessionId === null || row.parentSessionId === undefined
           ? null
           : row.parentTitle
             ? t('parent', { name: row.parentTitle })
@@ -784,14 +826,21 @@ window.__ModuleLoader__.load({
         const buttonLabel = row.deletable
           ? t('delete')
           : row.blockedReason === 'creator' ? t('blocked.creator') : t('blocked.unsupported');
-        return h('div', { className: 'dsm-row', key: row.sessionId },
+        const title = rowTitle(row, t);
+        return h('div', {
+          className: 'dsm-row' + (depth > 0 ? ' dsm-row-child' : ''),
+          key: row.sessionId,
+          'data-session-id': row.sessionId,
+          'data-depth': depth,
+          style: depth > 0 ? { marginLeft: (depth * 20) + 'px' } : undefined,
+        },
           h('div', { className: 'dsm-row-main' },
-            h('div', { className: 'dsm-row-title', title: row.title || undefined }, row.title || t('untitled')),
+            h('div', { className: 'dsm-row-title', title: row.title || title }, title),
             h('div', { className: 'dsm-row-meta' },
               originLabel && h('span', { className: 'dsm-badge dsm-badge-origin' }, originLabel),
               row.archived && h('span', { className: 'dsm-badge' }, t('badge.archived')),
               row.running && h('span', { className: 'dsm-badge dsm-badge-running' }, t('badge.running')),
-              h('span', null, row.workspaceTitle || t('ungrouped')),
+              depth === 0 && h('span', null, row.workspaceTitle || t('ungrouped')),
               parentLabel && h('span', null, parentLabel)),
             row.descendantCount > 0 && h('div', { className: 'dsm-row-note' }, t('descendants', { count: row.descendantCount })),
             !row.deletable && h('div', { className: 'dsm-row-note' }, blockedHint)),
@@ -815,10 +864,10 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsm-tabs', role: 'group', 'aria-label': t('tabsLabel') },
           h('button', {
             type: 'button',
-            'aria-pressed': view === 'hidden',
+            'aria-pressed': view === 'unarchived',
             className: 'dsm-tab',
-            onClick: () => { setView('hidden'); setNotice(null); },
-          }, t('tab.hidden'), h('span', { className: 'dsm-tab-count' }, hiddenCount)),
+            onClick: () => { setView('unarchived'); setNotice(null); },
+          }, t('tab.unarchived'), h('span', { className: 'dsm-tab-count' }, unarchivedCount)),
           h('button', {
             type: 'button',
             'aria-pressed': view === 'archived',
@@ -828,7 +877,7 @@ window.__ModuleLoader__.load({
         h('div', {
           className: 'dsm-body',
           role: 'region',
-          'aria-label': view === 'hidden' ? t('tab.hidden') : t('tab.archived'),
+          'aria-label': view === 'unarchived' ? t('tab.unarchived') : t('tab.archived'),
         },
           noticeNode,
           !deleteSupported && h('div', { className: 'dsm-notice dsm-notice-warning' }, t('unsupportedBanner')),
@@ -840,15 +889,9 @@ window.__ModuleLoader__.load({
                   h('div', { style: { marginTop: '10px' } },
                     h('button', { type: 'button', className: 'dsm-button', onClick: () => { void load(); } }, t('retry'))))
               : visibleRows.length === 0
-                ? h('div', { className: 'dsm-empty' }, view === 'hidden' ? t('empty.hidden') : t('empty.archived'))
-                : h('div', { className: 'dsm-list' }, visibleRows.map(renderRow))),
+                ? h('div', { className: 'dsm-empty' }, view === 'unarchived' ? t('empty.unarchived') : t('empty.archived'))
+                : h('div', { className: 'dsm-list' }, visibleRows.map(({ row, depth }) => renderRow(row, depth)))),
         h('div', { className: 'dsm-footer' },
-          cleanable.length > 0 && h('button', {
-            type: 'button',
-            className: 'dsm-button dsm-button-danger',
-            disabled: busy,
-            onClick: (event) => requestDelete(cleanable.map((row) => row.sessionId), event.currentTarget),
-          }, busy ? t('deleting') : t('delete.all', { count: cleanable.length })),
           h('div', { className: 'dsm-footer-spacer' }),
           h('button', {
             type: 'button',
