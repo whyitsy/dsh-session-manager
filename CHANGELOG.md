@@ -1,5 +1,11 @@
 # @kakoyo/dsh-session-manager
 
+## 1.1.0
+
+### Minor Changes
+
+- c89736c: Fix deleted sessions remaining as stale ungrouped rows by announcing removals to the client. Replace the hidden-session list with unarchived and archived session lists whose hidden subagent and side-conversation sessions are nested under their parent. Use the delegated task label (or first task message) as the title for untitled hidden sessions.
+
 ## 1.0.0
 
 - Initial release: Workspace session manager, archived session unarchive, and per-session delete action.
