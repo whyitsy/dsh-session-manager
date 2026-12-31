@@ -1,5 +1,11 @@
 # @kakoyo/dsh-session-manager
 
+## 1.2.0
+
+### Minor Changes
+
+- aade49a: Group sessions by Workspace in the session manager, rename the tabs to Sessions and Archived sessions, and replace the full delete confirmation view with a concise confirmation modal.
+
 ## 1.1.1
 
 ### Patch Changes
