@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const { useCallback, useEffect, useMemo, useRef, useState } = React;
+    const { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } = React;
 
     const NS = 'sessionManager';
     const API = '/api/session-manager';
@@ -45,6 +45,8 @@ window.__ModuleLoader__.load({
       'delete.confirmBody': 'Its stored history will be permanently removed.',
       deleting: 'Deleting…',
       close: 'Close',
+      expand: 'Expand',
+      collapse: 'Collapse',
       cancel: 'Cancel',
       'confirm.title': 'Delete {count} session(s)?',
       'confirm.body': 'Their stored history will be permanently removed.',
@@ -108,6 +110,8 @@ window.__ModuleLoader__.load({
       'delete.confirmBody': '它的历史记录将被永久移除。',
       deleting: '正在删除…',
       close: '关闭',
+      expand: '展开',
+      collapse: '收起',
       cancel: '取消',
       'confirm.title': '删除 {count} 个会话？',
       'confirm.body': '它们的历史记录将被永久移除。',
@@ -296,22 +300,58 @@ window.__ModuleLoader__.load({
 .dsm-group + .dsm-group {
   margin-top: 14px;
 }
-.dsm-group-title {
+.dsm-group-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 2px 0;
+  width: 100%;
+  padding: 4px 6px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
   font-size: 11px;
   line-height: 16px;
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary);
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .dsm-group-header:hover { background: var(--dsw-alias-interactive-bg-hover); }
+}
+.dsm-group-header:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+.dsm-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.dsm-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dsm-group-count {
   font-size: 11px;
   line-height: 16px;
   color: var(--dsw-alias-label-tertiary);
 }
+.dsm-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: inherit;
+  transition: transform 150ms var(--ds-ease-in-out, ease);
+}
+.dsm-caret-collapsed { transform: rotate(-90deg); }
 .dsm-row {
   display: flex;
   align-items: center;
@@ -337,7 +377,36 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 6px;
 }
+.dsm-row-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.dsm-row-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-xs);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .dsm-row-toggle:hover { background: var(--dsw-alias-interactive-bg-hover); }
+}
+.dsm-row-toggle:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
 .dsm-row-title {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -561,6 +630,23 @@ window.__ModuleLoader__.load({
       return t('untitled');
     }
 
+    function Caret(props) {
+      return h('svg', {
+        className: 'dsm-caret' + (props.collapsed ? ' dsm-caret-collapsed' : ''),
+        width: 12,
+        height: 12,
+        viewBox: '0 0 12 12',
+        fill: 'none',
+        'aria-hidden': true,
+      }, h('path', {
+        d: 'M2.5 4.5 6 8l3.5-3.5',
+        stroke: 'currentColor',
+        strokeWidth: 1.4,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      }));
+    }
+
     function ManagerIcon(props) {
       const size = typeof props.size === 'number' ? props.size : 16;
       return h('svg', {
@@ -594,7 +680,9 @@ window.__ModuleLoader__.load({
       const store = props.store;
       const open = usePanelOpen(store);
       const dialogRef = useRef(null);
+      const bodyRef = useRef(null);
       const previousFocus = useRef(null);
+      const restoreScroll = useRef(null);
       const [rows, setRows] = useState([]);
       const [loading, setLoading] = useState(false);
       const [loadError, setLoadError] = useState(null);
@@ -602,14 +690,18 @@ window.__ModuleLoader__.load({
       const [view, setView] = useState('unarchived');
       const [busy, setBusy] = useState(false);
       const [notice, setNotice] = useState(null);
+      const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());
+      const [collapsedSessions, setCollapsedSessions] = useState(() => new Set());
 
       const load = useCallback(async () => {
+        const body = bodyRef.current;
+        if (body !== null) restoreScroll.current = body.scrollTop;
         setLoading(true);
         setLoadError(null);
         setRows([]);
         try {
           const payload = await apiRequest('/sessions?all=1');
-          setRows(Array.isArray(payload.sessions) ? payload.sessions : []);
+          setRows(Array.isArray(payload.sessions) ? payload.sessions.filter((row) => !row.blank) : []);
           setDeleteSupported(payload.deleteSupported !== false);
         } catch (error) {
           setLoadError(error && error.message ? error.message : EN.loadError);
@@ -622,8 +714,18 @@ window.__ModuleLoader__.load({
         if (!open) return;
         setNotice(null);
         setView('unarchived');
+        restoreScroll.current = null;
         void load();
       }, [open, load]);
+
+      useLayoutEffect(() => {
+        if (!open || loading) return;
+        const target = restoreScroll.current;
+        if (target === null) return;
+        restoreScroll.current = null;
+        const body = bodyRef.current;
+        if (body !== null) body.scrollTop = target;
+      }, [open, loading, rows, loadError]);
 
       useEffect(() => {
         if (!open) return undefined;
@@ -727,19 +829,23 @@ window.__ModuleLoader__.load({
         list.sort((left, right) => left.order - right.order || left.title.localeCompare(right.title));
         for (const group of list) {
           group.roots.sort(newestFirst);
-          const out = [];
+          const visible = [];
+          let total = 0;
           const seen = new Set();
-          const visit = (row, depth) => {
+          const visit = (row, depth, hidden) => {
             if (seen.has(row.sessionId)) return;
             seen.add(row.sessionId);
-            out.push({ row, depth });
-            for (const child of tree.children.get(row.sessionId) ?? []) visit(child, depth + 1);
+            total += 1;
+            if (!hidden) visible.push({ row, depth });
+            const collapsed = hidden || collapsedSessions.has(row.sessionId);
+            for (const child of tree.children.get(row.sessionId) ?? []) visit(child, depth + 1, collapsed);
           };
-          for (const root of group.roots) visit(root, 0);
-          group.rows = out;
+          for (const root of group.roots) visit(root, 0, false);
+          group.rows = visible;
+          group.total = total;
         }
         return list;
-      }, [tree, view, t]);
+      }, [tree, view, t, collapsedSessions]);
       const listReady = !loading && loadError === null;
 
       const unarchiveRow = useCallback(async (row) => {
@@ -771,6 +877,24 @@ window.__ModuleLoader__.load({
         });
       }, [busy, load, loadError, loading, props, t]);
 
+      const toggleGroup = useCallback((key) => {
+        setCollapsedGroups((current) => {
+          const next = new Set(current);
+          if (next.has(key)) next.delete(key);
+          else next.add(key);
+          return next;
+        });
+      }, []);
+
+      const toggleSession = useCallback((sessionId) => {
+        setCollapsedSessions((current) => {
+          const next = new Set(current);
+          if (next.has(sessionId)) next.delete(sessionId);
+          else next.add(sessionId);
+          return next;
+        });
+      }, []);
+
       if (!open) return null;
 
       const noticeNode = notice === null ? null : h('div', {
@@ -801,11 +925,12 @@ window.__ModuleLoader__.load({
             : row.parentExists
               ? t('parentUnknown', { id: shortId(row.parentSessionId) })
               : t('parentMissing');
-        const buttonLabel = row.deletable
-          ? t('delete')
-          : row.blockedReason === 'creator' ? t('blocked.creator') : t('blocked.unsupported');
         const title = rowTitle(row, t);
         const hasMeta = originLabel !== null || row.archived || row.running || parentLabel !== null;
+        const childRows = tree.children.get(row.sessionId) ?? [];
+        const collapsible = childRows.length > 0;
+        const collapsed = collapsedSessions.has(row.sessionId);
+        const hasActions = row.archived || row.deletable;
         return h('div', {
           className: 'dsm-row' + (depth > 0 ? ' dsm-row-child' : ''),
           key: row.sessionId,
@@ -814,7 +939,15 @@ window.__ModuleLoader__.load({
           style: depth > 0 ? { marginLeft: (depth * 20) + 'px' } : undefined,
         },
           h('div', { className: 'dsm-row-main' },
-            h('div', { className: 'dsm-row-title', title: row.title || title }, title),
+            h('div', { className: 'dsm-row-title-row' },
+              collapsible && h('button', {
+                type: 'button',
+                className: 'dsm-row-toggle',
+                'aria-expanded': !collapsed,
+                'aria-label': collapsed ? t('expand') : t('collapse'),
+                onClick: (event) => { event.stopPropagation(); toggleSession(row.sessionId); },
+              }, h(Caret, { collapsed })),
+              h('div', { className: 'dsm-row-title', title: row.title || title }, title)),
             hasMeta && h('div', { className: 'dsm-row-meta' },
               originLabel && h('span', { className: 'dsm-badge dsm-badge-origin' }, originLabel),
               row.archived && h('span', { className: 'dsm-badge' }, t('badge.archived')),
@@ -822,20 +955,19 @@ window.__ModuleLoader__.load({
               parentLabel && h('span', null, parentLabel)),
             row.descendantCount > 0 && h('div', { className: 'dsm-row-note' }, t('descendants', { count: row.descendantCount })),
             !row.deletable && h('div', { className: 'dsm-row-note' }, blockedHint)),
-          h('div', { className: 'dsm-row-buttons' },
+          hasActions && h('div', { className: 'dsm-row-buttons' },
             row.archived && h('button', {
               type: 'button',
               className: 'dsm-button',
               disabled: busy || !listReady,
               onClick: () => { void unarchiveRow(row); },
             }, t('unarchive')),
-            h('button', {
+            row.deletable && h('button', {
               type: 'button',
               className: 'dsm-button dsm-button-danger',
-              disabled: busy || !listReady || !row.deletable,
-              title: blockedHint,
+              disabled: busy || !listReady,
               onClick: () => openDelete(row),
-            }, buttonLabel)));
+            }, t('delete'))));
       };
 
       const listBody = h(React.Fragment, null,
@@ -854,6 +986,7 @@ window.__ModuleLoader__.load({
           }, t('tab.archived'), h('span', { className: 'dsm-tab-count' }, archivedCount))),
         h('div', {
           className: 'dsm-body',
+          ref: bodyRef,
           role: 'region',
           'aria-label': view === 'unarchived' ? t('tab.unarchived') : t('tab.archived'),
         },
@@ -869,10 +1002,17 @@ window.__ModuleLoader__.load({
               : visibleGroups.length === 0
                 ? h('div', { className: 'dsm-empty' }, view === 'unarchived' ? t('empty.unarchived') : t('empty.archived'))
                 : visibleGroups.map((group) => h('div', { className: 'dsm-group', key: group.key },
-                    h('div', { className: 'dsm-group-title' },
-                      h('span', null, group.title),
-                      h('span', { className: 'dsm-group-count' }, group.rows.length)),
-                    h('div', { className: 'dsm-list' }, group.rows.map(({ row, depth }) => renderRow(row, depth)))))),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsm-group-header',
+                      'aria-expanded': !collapsedGroups.has(group.key),
+                      onClick: () => toggleGroup(group.key),
+                    },
+                      h('span', { className: 'dsm-group-title' },
+                        h(Caret, { collapsed: collapsedGroups.has(group.key) }),
+                        h('span', { className: 'dsm-group-name' }, group.title)),
+                      h('span', { className: 'dsm-group-count' }, group.total)),
+                    !collapsedGroups.has(group.key) && h('div', { className: 'dsm-list' }, group.rows.map(({ row, depth }) => renderRow(row, depth)))))),
         h('div', { className: 'dsm-footer' },
           h('div', { className: 'dsm-footer-spacer' }),
           h('button', {

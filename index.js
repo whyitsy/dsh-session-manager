@@ -150,41 +150,50 @@ function persistenceSupportsDeletion(ctx) {
   }
 }
 
-async function fallbackTitle(ctx, sessionId) {
+async function inspectSessionLog(ctx, sessionId) {
   try {
     const snapshot = await ctx.sessionQuery.readSession(sessionId);
     const events = Array.isArray(snapshot.events) ? snapshot.events : [];
+    const blank = !events.some((event) => event.type === 'turn/start');
+    let title = null;
     for (const event of events) {
       if (event.type !== 'subagent/descriptor') continue;
       const label = event.data && event.data.label;
-      if (typeof label === 'string' && label.trim() !== '') return label.trim();
-    }
-    let start = 0;
-    for (let index = events.length - 1; index >= 0; index -= 1) {
-      if (events[index].type === 'session/end-seed') {
-        start = index + 1;
+      if (typeof label === 'string' && label.trim() !== '') {
+        title = label.trim();
         break;
       }
     }
-    for (let index = start; index < events.length; index += 1) {
-      const event = events[index];
-      if (event.type !== 'user/message') continue;
-      const content = event.data && Array.isArray(event.data.content) ? event.data.content : [];
-      const text = content
-        .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
-        .map((part) => part.text)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (text === '' || text.startsWith('<system-reminder>')) continue;
-      const cleaned = text.replace(/^Agent\s+.+?\s+sent a message:\s*/i, '').trim();
-      if (cleaned === '') continue;
-      return cleaned.length > 80 ? cleaned.slice(0, 80).trimEnd() + '…' : cleaned;
+    if (title === null) {
+      let start = 0;
+      for (let index = events.length - 1; index >= 0; index -= 1) {
+        if (events[index].type === 'session/end-seed') {
+          start = index + 1;
+          break;
+        }
+      }
+      for (let index = start; index < events.length; index += 1) {
+        const event = events[index];
+        if (event.type !== 'user/message') continue;
+        const content = event.data && Array.isArray(event.data.content) ? event.data.content : [];
+        const text = content
+          .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
+          .map((part) => part.text)
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (text === '' || text.startsWith('<system-reminder>')) continue;
+        const cleaned = text.replace(/^Agent\s+.+?\s+sent a message:\s*/i, '').trim();
+        if (cleaned === '') continue;
+        title = cleaned.length > 80 ? cleaned.slice(0, 80).trimEnd() + '…' : cleaned;
+        break;
+      }
     }
+    return { title, blank };
   } catch {
     // A missing or unreadable log leaves the row untitled.
   }
-  return null;
+  return { title: null, blank: false };
 }
 
 async function listRows(ctx, options = {}) {
@@ -220,13 +229,15 @@ async function listRows(ctx, options = {}) {
       if (typeof title === 'string' && title !== '') titles.set(result.sessionId, title)
     }
   }
-  const untitledHidden = candidates.filter((record) => hiddenOrigin(record.header) && !titles.has(record.header.id))
-  if (untitledHidden.length > 0) {
-    const fallbacks = await Promise.all(untitledHidden.map(async (record) => (
-      [record.header.id, await fallbackTitle(ctx, record.header.id)]
+  const blankIds = new Set()
+  const untitled = candidates.filter((record) => !titles.has(record.header.id))
+  if (untitled.length > 0) {
+    const inspected = await Promise.all(untitled.map(async (record) => (
+      [record.header.id, await inspectSessionLog(ctx, record.header.id)]
     )))
-    for (const [sessionId, title] of fallbacks) {
-      if (typeof title === 'string' && title !== '') titles.set(sessionId, title)
+    for (const [sessionId, info] of inspected) {
+      if (typeof info.title === 'string' && info.title !== '') titles.set(sessionId, info.title)
+      if (info.blank) blankIds.add(sessionId)
     }
   }
   const rows = candidates.map((record) => {
@@ -243,6 +254,7 @@ async function listRows(ctx, options = {}) {
     return {
       sessionId: header.id,
       title: titles.get(header.id) ?? null,
+      blank: blankIds.has(header.id),
       origin: header.origin ?? null,
       hidden: hiddenOrigin(header),
       archived: archived.has(header.id),

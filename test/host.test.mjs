@@ -29,6 +29,7 @@ function createHarness() {
     { id: 'sub2', cwd: '/project', createdAt: 10, origin: 'subagent', parentSession: 'missing', delegationDepth: 1 },
     { id: 'sub3', cwd: '/project', createdAt: 15, origin: 'subagent', parentSession: 'root', delegationDepth: 1 },
     { id: 'arch', cwd: '/project', createdAt: 0 },
+    { id: 'empty', cwd: '/project', createdAt: 5 },
   ]
   const titles = new Map([
     ['root', 'Root session'],
@@ -89,7 +90,9 @@ function createHarness() {
       },
       async readSession(sessionId) {
         return {
-          events: sessionId === 'sub3' ? [{ type: 'subagent/descriptor', data: { label: 'Review UI' } }] : [],
+          events: sessionId === 'sub3'
+            ? [{ type: 'subagent/descriptor', data: { label: 'Review UI' } }, { type: 'turn/start' }]
+            : [],
         }
       },
     },
@@ -122,6 +125,7 @@ assert.equal(rows.get('sub2').deletable, true)
 assert.equal(rows.get('sub2').parentExists, false)
 assert.equal(rows.get('arch').archived, true)
 assert.equal(rows.get('sub3').title, 'Review UI')
+assert.equal(rows.get('sub3').blank, false)
 assert.equal(listed.json.deleteSupported, true)
 
 const lookedUp = await call(harness.route, 'GET', '/api/session-manager/sessions?sessionId=root')
@@ -129,6 +133,12 @@ assert.equal(lookedUp.status, 200)
 assert.equal(lookedUp.json.sessions.length, 1)
 assert.equal(lookedUp.json.sessions[0].sessionId, 'root')
 assert.equal(lookedUp.json.sessions[0].username, undefined)
+
+const all = await call(harness.route, 'GET', '/api/session-manager/sessions?all=1')
+assert.equal(all.status, 200)
+assert.equal(all.json.sessions.length, 7)
+assert.equal(all.json.sessions.find((row) => row.sessionId === 'empty').blank, true)
+assert.equal(all.json.sessions.find((row) => row.sessionId === 'empty').title, null)
 
 const forbidden = await call(harness.route, 'GET', '/api/session-manager/sessions', undefined, { principal: { kind: 'viewer' } })
 assert.equal(forbidden.status, 403)
