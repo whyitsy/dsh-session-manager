@@ -795,9 +795,7 @@ window.__ModuleLoader__.load({
       }, t(notice.key, notice.params || {}));
 
       const headerNode = h('div', { className: 'dsm-header' },
-        h('div', null,
-          h('h2', { id: 'dsm-dialog-title', className: 'dsm-title' }, t('title')),
-          h('p', { className: 'dsm-subtitle' }, t('subtitle'))),
+        h('h2', { id: 'dsm-dialog-title', className: 'dsm-title' }, t('title')),
         h('button', {
           type: 'button',
           className: 'dsm-close',
