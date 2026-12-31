@@ -1,5 +1,11 @@
 # @kakoyo/dsh-session-manager
 
+## 1.3.0
+
+### Minor Changes
+
+- 33f974c: Make workspace groups and parent sessions collapsible, hide blank sessions that never started a turn, remove delete buttons from sessions that cannot be deleted on their own, and keep the list scroll position across delete reloads.
+
 ## 1.2.0
 
 ### Minor Changes
