@@ -1,5 +1,11 @@
 # @kakoyo/dsh-session-manager
 
+## 1.1.1
+
+### Patch Changes
+
+- f76db71: Remove the explanatory subtitle from the session manager dialog header and refresh the screenshots.
+
 ## 1.1.0
 
 ### Minor Changes
