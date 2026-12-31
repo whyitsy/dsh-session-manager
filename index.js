@@ -194,9 +194,9 @@ async function listRows(ctx, options = {}) {
   const archived = new Set(ctx.workspaceRegistry.archivedSessionIds ?? [])
   const workspaces = ctx.workspaceRegistry.list()
   const workspaceBySession = new Map()
-  for (const workspace of workspaces) {
+  for (const [workspaceOrder, workspace] of workspaces.entries()) {
     for (const sessionId of workspace.sessionIds) {
-      workspaceBySession.set(sessionId, { id: workspace.id, title: workspace.title })
+      workspaceBySession.set(sessionId, { id: workspace.id, title: workspace.title, order: workspaceOrder })
     }
   }
   const children = buildChildren(headers)
@@ -251,6 +251,7 @@ async function listRows(ctx, options = {}) {
       parentExists: parent !== undefined,
       workspaceId: workspace?.id ?? null,
       workspaceTitle: workspace?.title ?? null,
+      workspaceOrder: workspace?.order ?? null,
       running,
       createdAt: typeof header.createdAt === 'number' ? header.createdAt : null,
       descendantCount: descendantIds(header.id, children).length,

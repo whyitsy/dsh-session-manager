@@ -14,13 +14,13 @@ window.__ModuleLoader__.load({
       title: 'Session manager',
       subtitle: 'Review unarchived and archived sessions, including their hidden subagent and side-conversation descendants. Deletion permanently removes stored history and cannot be undone.',
       tabsLabel: 'Session categories',
-      'tab.unarchived': 'Unarchived',
-      'tab.archived': 'Archived',
+      'tab.unarchived': 'Sessions',
+      'tab.archived': 'Archived sessions',
       loading: 'Loading sessions…',
       loadError: 'Could not load sessions.',
       loadErrorDetail: 'Could not load sessions: {message}',
       retry: 'Retry',
-      'empty.unarchived': 'No unarchived sessions.',
+      'empty.unarchived': 'No sessions.',
       'empty.archived': 'No archived sessions.',
       untitled: 'Untitled session',
       'untitled.subagent': 'Untitled subagent',
@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
       'confirm.descendants': 'This also removes {count} subagent/side-conversation descendant(s).',
       'confirm.running': '{count} of them are running; deletion first stops their work.',
       'confirm.irreversible': 'This cannot be undone.',
-      'confirm.delete': 'Delete permanently',
+      'confirm.delete': 'Delete',
       'blocked.creator': 'Cannot delete alone',
       'blocked.unsupported': 'Unavailable',
       'blocked.creator.hint': 'A subagent session is deleted only together with the session that created it.',
@@ -77,13 +77,13 @@ window.__ModuleLoader__.load({
       title: '会话管理',
       subtitle: '查看未归档与已归档会话，以及归属它们的隐藏子代理/侧会话。删除会永久移除历史记录，且无法恢复。',
       tabsLabel: '会话类别',
-      'tab.unarchived': '未归档',
-      'tab.archived': '已归档',
+      'tab.unarchived': '会话',
+      'tab.archived': '已归档会话',
       loading: '正在加载会话…',
       loadError: '会话列表加载失败。',
       loadErrorDetail: '会话列表加载失败：{message}',
       retry: '重试',
-      'empty.unarchived': '没有未归档会话。',
+      'empty.unarchived': '没有会话。',
       'empty.archived': '没有已归档会话。',
       untitled: '未命名会话',
       'untitled.subagent': '未命名子代理',
@@ -115,7 +115,7 @@ window.__ModuleLoader__.load({
       'confirm.descendants': '同时会删除 {count} 个子代理/侧会话后代。',
       'confirm.running': '其中 {count} 个正在运行，删除会先停止它们的工作。',
       'confirm.irreversible': '此操作无法恢复。',
-      'confirm.delete': '永久删除',
+      'confirm.delete': '确认删除',
       'blocked.creator': '不可单独删除',
       'blocked.unsupported': '不可用',
       'blocked.creator.hint': '子代理会话只能随创建者会话一起删除。',
@@ -287,6 +287,30 @@ window.__ModuleLoader__.load({
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.dsm-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dsm-group + .dsm-group {
+  margin-top: 14px;
+}
+.dsm-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 0;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsm-group-count {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
 }
 .dsm-row {
   display: flex;
@@ -571,7 +595,6 @@ window.__ModuleLoader__.load({
       const open = usePanelOpen(store);
       const dialogRef = useRef(null);
       const previousFocus = useRef(null);
-      const confirmTrigger = useRef(null);
       const [rows, setRows] = useState([]);
       const [loading, setLoading] = useState(false);
       const [loadError, setLoadError] = useState(null);
@@ -579,7 +602,6 @@ window.__ModuleLoader__.load({
       const [view, setView] = useState('unarchived');
       const [busy, setBusy] = useState(false);
       const [notice, setNotice] = useState(null);
-      const [confirm, setConfirm] = useState(null);
 
       const load = useCallback(async () => {
         setLoading(true);
@@ -598,7 +620,6 @@ window.__ModuleLoader__.load({
 
       useEffect(() => {
         if (!open) return;
-        setConfirm(null);
         setNotice(null);
         setView('unarchived');
         void load();
@@ -631,9 +652,7 @@ window.__ModuleLoader__.load({
           if (event.isComposing) return;
           if (event.key === 'Escape' && !event.defaultPrevented) {
             event.preventDefault();
-            if (busy) return;
-            if (confirm) setConfirm(null);
-            else store.close();
+            if (!busy) store.close();
             return;
           }
           if (event.key !== 'Tab') return;
@@ -663,28 +682,7 @@ window.__ModuleLoader__.load({
         };
         document.addEventListener('keydown', onKeyDown, true);
         return () => document.removeEventListener('keydown', onKeyDown, true);
-      }, [open, busy, confirm, store]);
-
-      useEffect(() => {
-        if (!open) return;
-        const dialog = dialogRef.current;
-        if (!dialog) return;
-        if (confirm) {
-          const target = dialog.querySelector('[data-dsm-confirm-autofocus]') || dialog;
-          if (target && typeof target.focus === 'function') target.focus();
-          return;
-        }
-        const trigger = confirmTrigger.current;
-        confirmTrigger.current = null;
-        if (trigger && trigger.isConnected && dialog.contains(trigger) && typeof trigger.focus === 'function') {
-          trigger.focus();
-          return;
-        }
-        if (!dialog.contains(document.activeElement)) {
-          const target = dialog.querySelector('[data-dsm-autofocus]') || dialog;
-          if (target && typeof target.focus === 'function') target.focus();
-        }
-      }, [open, confirm]);
+      }, [open, busy, store]);
 
       const tree = useMemo(() => {
         const byId = new Map(rows.map((row) => [row.sessionId, row]));
@@ -707,70 +705,42 @@ window.__ModuleLoader__.load({
       }, [rows]);
       const unarchivedCount = useMemo(() => tree.roots.filter((row) => !row.archived).length, [tree]);
       const archivedCount = useMemo(() => tree.roots.filter((row) => row.archived).length, [tree]);
-      const visibleRows = useMemo(() => {
-        const out = [];
-        const seen = new Set();
-        const visit = (row, depth) => {
-          if (seen.has(row.sessionId)) return;
-          seen.add(row.sessionId);
-          out.push({ row, depth });
-          for (const child of tree.children.get(row.sessionId) ?? []) visit(child, depth + 1);
-        };
+      const visibleGroups = useMemo(() => {
+        const newestFirst = (left, right) => (right.createdAt || 0) - (left.createdAt || 0);
+        const groups = new Map();
         for (const root of tree.roots) {
-          if (view === 'archived' ? root.archived : !root.archived) visit(root, 0);
-        }
-        return out;
-      }, [tree, view]);
-      const listReady = !loading && loadError === null;
-
-      const requestDelete = useCallback((ids, trigger) => {
-        if (busy || loading || loadError !== null) return;
-        const selected = rows.filter((row) => ids.includes(row.sessionId));
-        confirmTrigger.current = trigger instanceof HTMLElement
-          ? trigger
-          : (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-        setNotice(null);
-        setConfirm({
-          ids,
-          count: ids.length,
-          running: selected.filter((row) => row.running).length,
-          descendants: selected.reduce((sum, row) => sum + (row.descendantCount || 0), 0),
-          titles: selected.map((row) => rowTitle(row, t)),
-        });
-      }, [busy, loadError, loading, rows, t]);
-
-      const executeDelete = useCallback(async () => {
-        if (!confirm || busy) return;
-        setBusy(true);
-        setNotice(null);
-        try {
-          const payload = await apiRequest('/delete', {
-            method: 'POST',
-            body: JSON.stringify({ sessionIds: confirm.ids }),
-          });
-          const results = Array.isArray(payload.results) ? payload.results : [];
-          const failed = results.filter((result) => result.error);
-          if (failed.length > 0) {
-            setNotice({
-              tone: 'error',
-              key: failed.length > 1 ? 'deleteErrorMany' : 'deleteError',
-              params: { count: failed.length, message: localizedError(t, failed[0].error) },
-            });
-          } else {
-            const deletedIds = new Set();
-            for (const result of results) {
-              if (Array.isArray(result.deleted)) for (const id of result.deleted) deletedIds.add(id);
-            }
-            setNotice({ tone: 'success', key: 'deleted', params: { count: deletedIds.size } });
+          if (view === 'archived' ? !root.archived : root.archived) continue;
+          const key = root.workspaceId || '__ungrouped__';
+          let group = groups.get(key);
+          if (group === undefined) {
+            group = {
+              key,
+              title: root.workspaceTitle || t('ungrouped'),
+              order: typeof root.workspaceOrder === 'number' ? root.workspaceOrder : Number.MAX_SAFE_INTEGER,
+              roots: [],
+            };
+            groups.set(key, group);
           }
-          setConfirm(null);
-          await load();
-        } catch (error) {
-          setNotice({ tone: 'error', key: 'deleteError', params: { message: localizedError(t, error) } });
-        } finally {
-          setBusy(false);
+          group.roots.push(root);
         }
-      }, [busy, confirm, load, t]);
+        const list = [...groups.values()];
+        list.sort((left, right) => left.order - right.order || left.title.localeCompare(right.title));
+        for (const group of list) {
+          group.roots.sort(newestFirst);
+          const out = [];
+          const seen = new Set();
+          const visit = (row, depth) => {
+            if (seen.has(row.sessionId)) return;
+            seen.add(row.sessionId);
+            out.push({ row, depth });
+            for (const child of tree.children.get(row.sessionId) ?? []) visit(child, depth + 1);
+          };
+          for (const root of group.roots) visit(root, 0);
+          group.rows = out;
+        }
+        return list;
+      }, [tree, view, t]);
+      const listReady = !loading && loadError === null;
 
       const unarchiveRow = useCallback(async (row) => {
         if (busy || loading || loadError !== null) return;
@@ -785,6 +755,20 @@ window.__ModuleLoader__.load({
         } finally {
           setBusy(false);
         }
+      }, [busy, load, loadError, loading, props, t]);
+
+      const openDelete = useCallback((row) => {
+        if (busy || loading || loadError !== null) return;
+        if (typeof props.requestDeleteSession !== 'function') return;
+        setNotice(null);
+        props.requestDeleteSession({
+          sessionId: row.sessionId,
+          title: rowTitle(row, t),
+          onDone: (count) => {
+            void load();
+            setNotice({ tone: 'success', key: 'deleted', params: { count: typeof count === 'number' ? count : 1 } });
+          },
+        });
       }, [busy, load, loadError, loading, props, t]);
 
       if (!open) return null;
@@ -802,11 +786,7 @@ window.__ModuleLoader__.load({
           'aria-label': t('close'),
           disabled: busy,
           'data-dsm-autofocus': '',
-          onClick: () => {
-            if (busy) return;
-            if (confirm) setConfirm(null);
-            else store.close();
-          },
+          onClick: () => { if (!busy) store.close(); },
         }, '×'));
 
       const renderRow = (row, depth) => {
@@ -825,6 +805,7 @@ window.__ModuleLoader__.load({
           ? t('delete')
           : row.blockedReason === 'creator' ? t('blocked.creator') : t('blocked.unsupported');
         const title = rowTitle(row, t);
+        const hasMeta = originLabel !== null || row.archived || row.running || parentLabel !== null;
         return h('div', {
           className: 'dsm-row' + (depth > 0 ? ' dsm-row-child' : ''),
           key: row.sessionId,
@@ -834,11 +815,10 @@ window.__ModuleLoader__.load({
         },
           h('div', { className: 'dsm-row-main' },
             h('div', { className: 'dsm-row-title', title: row.title || title }, title),
-            h('div', { className: 'dsm-row-meta' },
+            hasMeta && h('div', { className: 'dsm-row-meta' },
               originLabel && h('span', { className: 'dsm-badge dsm-badge-origin' }, originLabel),
               row.archived && h('span', { className: 'dsm-badge' }, t('badge.archived')),
               row.running && h('span', { className: 'dsm-badge dsm-badge-running' }, t('badge.running')),
-              depth === 0 && h('span', null, row.workspaceTitle || t('ungrouped')),
               parentLabel && h('span', null, parentLabel)),
             row.descendantCount > 0 && h('div', { className: 'dsm-row-note' }, t('descendants', { count: row.descendantCount })),
             !row.deletable && h('div', { className: 'dsm-row-note' }, blockedHint)),
@@ -854,7 +834,7 @@ window.__ModuleLoader__.load({
               className: 'dsm-button dsm-button-danger',
               disabled: busy || !listReady || !row.deletable,
               title: blockedHint,
-              onClick: (event) => requestDelete([row.sessionId], event.currentTarget),
+              onClick: () => openDelete(row),
             }, buttonLabel)));
       };
 
@@ -886,9 +866,13 @@ window.__ModuleLoader__.load({
                   h('div', null, t('loadErrorDetail', { message: loadError })),
                   h('div', { style: { marginTop: '10px' } },
                     h('button', { type: 'button', className: 'dsm-button', onClick: () => { void load(); } }, t('retry'))))
-              : visibleRows.length === 0
+              : visibleGroups.length === 0
                 ? h('div', { className: 'dsm-empty' }, view === 'unarchived' ? t('empty.unarchived') : t('empty.archived'))
-                : h('div', { className: 'dsm-list' }, visibleRows.map(({ row, depth }) => renderRow(row, depth)))),
+                : visibleGroups.map((group) => h('div', { className: 'dsm-group', key: group.key },
+                    h('div', { className: 'dsm-group-title' },
+                      h('span', null, group.title),
+                      h('span', { className: 'dsm-group-count' }, group.rows.length)),
+                    h('div', { className: 'dsm-list' }, group.rows.map(({ row, depth }) => renderRow(row, depth)))))),
         h('div', { className: 'dsm-footer' },
           h('div', { className: 'dsm-footer-spacer' }),
           h('button', {
@@ -898,50 +882,20 @@ window.__ModuleLoader__.load({
             onClick: () => { if (!busy) store.close(); },
           }, t('close'))));
 
-      const confirmBody = confirm === null ? null : h(React.Fragment, null,
-        h('div', { className: 'dsm-confirm' },
-          h('h3', { id: 'dsm-confirm-title', className: 'dsm-confirm-text' }, t('confirm.title', { count: confirm.count })),
-          confirm.titles.length > 0 && h('ul', { className: 'dsm-confirm-list' },
-            confirm.titles.slice(0, 6).map((title, index) => h('li', { key: index }, title))),
-          confirm.titles.length > 6 && h('p', { className: 'dsm-confirm-note' }, t('confirm.more', { count: confirm.titles.length - 6 })),
-          h('p', { className: 'dsm-confirm-note' }, t('confirm.body')),
-          confirm.descendants > 0 && h('p', { className: 'dsm-confirm-note' }, t('confirm.descendants', { count: confirm.descendants })),
-          confirm.running > 0 && h('p', { className: 'dsm-confirm-note dsm-warning' }, t('confirm.running', { count: confirm.running })),
-          h('p', { className: 'dsm-confirm-note' }, t('confirm.irreversible'))),
-        h('div', { className: 'dsm-footer' },
-          h('button', {
-            type: 'button',
-            className: 'dsm-button',
-            disabled: busy,
-            'data-dsm-confirm-autofocus': '',
-            onClick: () => { if (!busy) setConfirm(null); },
-          }, t('cancel')),
-          h('div', { className: 'dsm-footer-spacer' }),
-          h('button', {
-            type: 'button',
-            className: 'dsm-button dsm-button-danger',
-            disabled: busy,
-            onClick: () => { void executeDelete(); },
-          }, busy ? t('deleting') : t('confirm.delete'))));
-
       return h('div', { className: 'dsm-root', role: 'presentation' },
         h('div', {
           className: 'dsm-mask',
           'aria-hidden': true,
-          onClick: () => {
-            if (busy) return;
-            if (confirm) setConfirm(null);
-            else store.close();
-          },
+          onClick: () => { if (!busy) store.close(); },
         }),
         h('div', {
           ref: dialogRef,
           className: 'dsm-dialog',
           role: 'dialog',
           'aria-modal': 'true',
-          'aria-labelledby': confirm === null ? 'dsm-dialog-title' : 'dsm-confirm-title',
+          'aria-labelledby': 'dsm-dialog-title',
           tabIndex: -1,
-        }, headerNode, confirm === null ? listBody : confirmBody));
+        }, headerNode, listBody));
     }
 
     function createDeleteStore() {
@@ -1106,6 +1060,7 @@ window.__ModuleLoader__.load({
           }
           const deletedCount = result && Array.isArray(result.deleted) ? result.deleted.length : 1;
           if (typeof props.onDeleted === 'function') props.onDeleted(deletedCount);
+          if (typeof pending.onDone === 'function') pending.onDone(deletedCount);
           props.store.close();
         } catch (deleteError) {
           setNotice({ tone: 'error', key: 'deleteError', params: { message: localizedError(t, deleteError) } });
@@ -1128,9 +1083,7 @@ window.__ModuleLoader__.load({
       }, t(notice.key, notice.params || {}));
 
       const headerNode = h('div', { className: 'dsm-header' },
-        h('div', null,
-          h('h2', { id: 'dsm-delete-title', className: 'dsm-title' }, t('delete.title')),
-          h('p', { className: 'dsm-subtitle' }, t('delete.subtitle'))),
+        h('h2', { id: 'dsm-delete-title', className: 'dsm-title' }, t('delete.title')),
         h('button', {
           type: 'button',
           className: 'dsm-close',
@@ -1156,7 +1109,6 @@ window.__ModuleLoader__.load({
                     row.running && h('span', { className: 'dsm-badge dsm-badge-running' }, t('badge.running')),
                     h('span', null, row.workspaceTitle || t('ungrouped')),
                     row.parentSessionId && h('span', null, row.parentTitle ? t('parent', { name: row.parentTitle }) : t('parentMissing'))),
-                  h('p', { className: 'dsm-confirm-note' }, t('delete.confirmBody')),
                   row.descendantCount > 0 && h('p', { className: 'dsm-confirm-note' }, t('confirm.descendants', { count: row.descendantCount })),
                   row.running && h('p', { className: 'dsm-confirm-note dsm-warning' }, t('confirm.running', { count: 1 })),
                   blockedHint && h('p', { className: 'dsm-confirm-note dsm-warning' }, blockedHint),
@@ -1220,7 +1172,11 @@ window.__ModuleLoader__.load({
           id: 'session-manager.dialog',
           order: 60,
           locale: NS,
-          inject: () => ({ store, unarchiveSession: (sessionId) => ctx.workspaces.unarchiveSession(sessionId) }),
+          inject: () => ({
+            store,
+            unarchiveSession: (sessionId) => ctx.workspaces.unarchiveSession(sessionId),
+            requestDeleteSession: (payload) => deleteStore.request(payload),
+          }),
         }, ManagerDialog));
         ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({
           name: 'contextMenu.icon',
