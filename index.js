@@ -1,26 +1,16 @@
 /**
  * Host half of the Session Manager bundle.
  *
- * Lists hidden (subagent / side-conversation) and archived Sessions, and
- * permanently deletes requested Sessions through the workspace registry.
- * The route is same-origin JSON and admits only the owner peer.
+ * Lists hidden (subagent / side-conversation) and archived Sessions for the
+ * session manager dialog. Deletion is handled by DSH's native session deletion
+ * flow (0.4.1-alpha.2 and later); this plugin does not expose its own delete
+ * route. The listing route is same-origin JSON and admits only the owner peer.
  */
 export const inject = ['webServer', 'workspaceRegistry', 'sessionQuery', 'agents']
 
 const ROUTE = '/api/session-manager'
 const SESSIONS_PATH = `${ROUTE}/sessions`
-const DELETE_PATH = `${ROUTE}/delete`
-const MAX_BODY_BYTES = 64 * 1024
-const MAX_DELETE_IDS = 1000
 const HIDDEN_ORIGINS = new Set(['subagent', 'side'])
-
-class RequestError extends Error {
-  constructor(status, code, message) {
-    super(message)
-    this.status = status
-    this.code = code
-  }
-}
 
 function sendJson(res, status, payload, headers = {}) {
   const body = JSON.stringify(payload)
@@ -37,70 +27,6 @@ function sendError(res, status, code, message, headers) {
 
 function sendMethodNotAllowed(res, allowed) {
   sendError(res, 405, 'method-not-allowed', `method not allowed; allowed: ${allowed.join(', ')}`, { allow: allowed.join(', ') })
-}
-
-function readJsonBody(req) {
-  return new Promise((resolvePromise, reject) => {
-    let settled = false
-    let size = 0
-    const chunks = []
-    const fail = (error) => {
-      if (settled) return
-      settled = true
-      reject(error)
-    }
-    req.on('data', (chunk) => {
-      if (settled) return
-      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-      size += buffer.length
-      if (size > MAX_BODY_BYTES) {
-        fail(new RequestError(413, 'body-too-large', 'request body is too large'))
-        req.resume()
-        return
-      }
-      chunks.push(buffer)
-    })
-    req.on('end', () => {
-      if (settled) return
-      settled = true
-      const raw = Buffer.concat(chunks).toString('utf8')
-      if (raw.trim() === '') {
-        resolvePromise({})
-        return
-      }
-      try {
-        const value = JSON.parse(raw)
-        if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-          reject(new RequestError(400, 'bad-request', 'request body must be a JSON object'))
-          return
-        }
-        resolvePromise(value)
-      } catch {
-        reject(new RequestError(400, 'bad-request', 'request body must be valid JSON'))
-      }
-    })
-    req.on('error', fail)
-  })
-}
-
-function normalizeIds(value) {
-  if (!Array.isArray(value)) throw new RequestError(400, 'bad-request', 'sessionIds must be an array')
-  const seen = new Set()
-  const ids = []
-  for (const item of value) {
-    if (typeof item !== 'string' || item.trim() === '') {
-      throw new RequestError(400, 'bad-request', 'each session id must be a non-empty string')
-    }
-    if (!seen.has(item)) {
-      seen.add(item)
-      ids.push(item)
-    }
-  }
-  if (ids.length === 0) throw new RequestError(400, 'bad-request', 'sessionIds must not be empty')
-  if (ids.length > MAX_DELETE_IDS) {
-    throw new RequestError(400, 'bad-request', `at most ${MAX_DELETE_IDS} sessions may be deleted in one request`)
-  }
-  return ids
 }
 
 function requireOwner(res, peer) {
@@ -275,48 +201,6 @@ async function listRows(ctx, options = {}) {
   return { sessions: rows, deleteSupported }
 }
 
-function mapDeleteError(error) {
-  const name = error && error.name
-  if (name === 'WorkspaceSessionDeleteOriginError') {
-    return { code: 'creator', message: 'a subagent session is deleted only with the session that created it' }
-  }
-  if (name === 'WorkspaceSessionDeleteUnsupportedError') {
-    return { code: 'unsupported', message: 'session persistence does not support deletion' }
-  }
-  if (name === 'WorkspaceSessionReleaseTimeoutError') {
-    return { code: 'release-timeout', message: 'the session was still held and could not be released in time' }
-  }
-  if (name === 'WorkspaceSessionDeleteFailedError') {
-    return { code: 'failed', message: 'some session history could not be removed', remainingSessionIds: error.remainingSessionIds ?? [] }
-  }
-  if (name === 'WorkspaceUnknownSessionError') {
-    return { code: 'not-found', message: 'session not found or already deleted' }
-  }
-  if (name === 'SessionAlreadyOwnedError') {
-    return { code: 'owned', message: 'another process holds the session' }
-  }
-  return { code: 'failed', message: error && error.message ? String(error.message) : 'delete failed' }
-}
-
-async function deleteRows(ctx, ids) {
-  const results = []
-  const removed = new Set()
-  for (const id of ids) {
-    if (removed.has(id)) {
-      results.push({ sessionId: id, skipped: true })
-      continue
-    }
-    try {
-      const deleted = await ctx.workspaceRegistry.deleteSession(id)
-      for (const member of deleted) removed.add(member)
-      results.push({ sessionId: id, deleted: [...deleted] })
-    } catch (error) {
-      results.push({ sessionId: id, error: mapDeleteError(error) })
-    }
-  }
-  return results
-}
-
 export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
@@ -353,36 +237,7 @@ export function apply(ctx) {
         return
       }
 
-      if (pathname === DELETE_PATH) {
-        if (method !== 'POST') {
-          sendMethodNotAllowed(res, ['POST'])
-          return
-        }
-        const essence = String(req.headers['content-type'] ?? '').split(';', 1)[0].trim().toLowerCase()
-        if (essence !== 'application/json') {
-          sendError(res, 415, 'bad-request', 'content-type must be application/json')
-          return
-        }
-        try {
-          const body = await readJsonBody(req)
-          const ids = normalizeIds(body.sessionIds)
-          sendJson(res, 200, { results: await deleteRows(ctx, ids) })
-        } catch (error) {
-          if (error instanceof RequestError) {
-            sendError(res, error.status, error.code, error.message)
-          } else {
-            ctx.logger?.warn?.(`session-manager: deleting sessions failed: ${String(error)}`)
-            sendError(res, 500, 'internal', 'could not delete sessions')
-          }
-        }
-        return
-      }
-
       sendError(res, 404, 'not-found', 'not found')
     },
   }), 'session-manager: API')
-  ctx.on('workspace/session-deleted', ({ sessionIds }) => {
-    if (!Array.isArray(sessionIds)) return
-    for (const sessionId of sessionIds) ctx.emit('api-session/removed', sessionId)
-  })
 }

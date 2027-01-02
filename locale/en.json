@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session manager",
-    "description": "Adds a session management button to the Workspace header. Review sessions grouped by Workspace with hidden subagent and side-conversation sessions nested under their parent, unarchive or delete sessions, and confirm deletion."
+    "description": "Adds a session management button to the Workspace header. Review sessions grouped by Workspace with hidden subagent and side-conversation sessions nested under their parent, unarchive sessions, and use DSH's native delete confirmation from the manager list."
   }
 }

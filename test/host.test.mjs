@@ -39,44 +39,16 @@ function createHarness() {
     ['arch', 'Old work'],
   ])
   const agents = new Map([['side1', { status: 'running' }]])
-  const deleteBlocked = new Set(['sub1'])
-  const deleted = []
-  const emitted = []
-  const listeners = new Map()
   let route
   const ctx = {
     webServer: { register(value) { route = value; return () => {} } },
     effect(fn) { fn() },
-    on(name, listener) {
-      const list = listeners.get(name) ?? []
-      list.push(listener)
-      listeners.set(name, list)
-      return () => {}
-    },
-    emit(name, ...args) {
-      emitted.push({ name, args })
-      for (const listener of listeners.get(name) ?? []) listener(...args)
-    },
     get() { return undefined },
     logger: { warn() {} },
     workspaceRegistry: {
       archivedSessionIds: ['arch'],
       list() {
         return [{ id: 'w1', title: 'Project', sessionIds: ['root', 'sub1', 'side1', 'arch'] }]
-      },
-      async deleteSession(id) {
-        if (deleteBlocked.has(id)) {
-          const error = new Error('cannot delete a subagent with a living creator')
-          error.name = 'WorkspaceSessionDeleteOriginError'
-          throw error
-        }
-        if (!headers.some((header) => header.id === id)) {
-          const error = new Error('unknown session')
-          error.name = 'WorkspaceUnknownSessionError'
-          throw error
-        }
-        deleted.push(id)
-        return [id]
       },
     },
     sessionQuery: {
@@ -99,7 +71,7 @@ function createHarness() {
     agents: { get(id) { return agents.get(id) } },
   }
   apply(ctx)
-  return { route, deleted, emitted, emit: (name, payload) => ctx.emit(name, payload) }
+  return { route }
 }
 
 async function call(route, method, path, body, peer = { principal: { kind: 'owner' } }) {
@@ -143,19 +115,8 @@ assert.equal(all.json.sessions.find((row) => row.sessionId === 'empty').title, n
 const forbidden = await call(harness.route, 'GET', '/api/session-manager/sessions', undefined, { principal: { kind: 'viewer' } })
 assert.equal(forbidden.status, 403)
 
-const removed = await call(harness.route, 'POST', '/api/session-manager/delete', { sessionIds: ['side1', 'sub1', 'unknown', 'side1'] })
-assert.equal(removed.status, 200)
-assert.deepEqual(removed.json.results[0], { sessionId: 'side1', deleted: ['side1'] })
-assert.equal(removed.json.results[1].error.code, 'creator')
-assert.equal(removed.json.results[2].error.code, 'not-found')
-assert.equal(removed.json.results.length, 3)
-assert.deepEqual(harness.deleted, ['side1'])
-
-harness.emit('workspace/session-deleted', { sessionIds: ['side1', 'sub3'] })
-assert.deepEqual(harness.emitted.filter((event) => event.name === 'api-session/removed').map((event) => event.args[0]), ['side1', 'sub3'])
-
-const bad = await call(harness.route, 'POST', '/api/session-manager/delete', { sessionIds: [] })
-assert.equal(bad.status, 400)
-assert.equal(bad.json.code, 'bad-request')
+const removedRoute = await call(harness.route, 'POST', '/api/session-manager/delete', { sessionIds: ['side1'] })
+assert.equal(removedRoute.status, 404)
+assert.equal(removedRoute.json.code, 'not-found')
 
 console.log('host tests passed')

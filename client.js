@@ -10,9 +10,7 @@ window.__ModuleLoader__.load({
 
     const EN = {
       open: 'Manage sessions',
-      'menu.deleteSession': 'Delete session',
       title: 'Session manager',
-      subtitle: 'Review unarchived and archived sessions, including their hidden subagent and side-conversation descendants. Deletion permanently removes stored history and cannot be undone.',
       tabsLabel: 'Session categories',
       'tab.unarchived': 'Sessions',
       'tab.archived': 'Archived sessions',
@@ -30,54 +28,32 @@ window.__ModuleLoader__.load({
       'badge.archived': 'Archived',
       'badge.running': 'Running',
       ungrouped: 'Ungrouped',
+      'group.count': '{count} sessions',
       parent: 'Creator: {name}',
       parentUnknown: 'Creator: {id}',
       parentMissing: 'Creator missing',
       descendants: '{count} descendant(s) will also be deleted',
       delete: 'Delete',
       unarchive: 'Unarchive',
-      'delete.all': 'Delete all deletable ({count})',
-      'delete.title': 'Delete session',
-      'delete.subtitle': 'Permanently delete this session and its subagent and side-conversation descendants. This cannot be undone.',
-      'delete.loading': 'Checking the session…',
-      'delete.missing': 'This session no longer exists.',
-      'delete.confirmTitle': 'Delete “{title}”?',
-      'delete.confirmBody': 'Its stored history will be permanently removed.',
-      deleting: 'Deleting…',
       close: 'Close',
       expand: 'Expand',
       collapse: 'Collapse',
-      cancel: 'Cancel',
-      'confirm.title': 'Delete {count} session(s)?',
-      'confirm.body': 'Their stored history will be permanently removed.',
-      'confirm.more': '…and {count} more',
-      'confirm.descendants': 'This also removes {count} subagent/side-conversation descendant(s).',
-      'confirm.running': '{count} of them are running; deletion first stops their work.',
-      'confirm.irreversible': 'This cannot be undone.',
-      'confirm.delete': 'Delete',
-      'blocked.creator': 'Cannot delete alone',
-      'blocked.unsupported': 'Unavailable',
       'blocked.creator.hint': 'A subagent session is deleted only together with the session that created it.',
       'blocked.unsupported.hint': 'This session store does not support permanent deletion.',
-      deleted: 'Deleted {count} session(s).',
       unarchived: 'Unarchived “{title}”.',
-      deleteError: 'Could not delete: {message}',
       unarchiveError: 'Could not unarchive: {message}',
-      deleteErrorMany: '{count} session(s) could not be deleted: {message}',
       unsupportedBanner: 'The active session store does not support permanent deletion.',
       'error.creator': 'A subagent session must be deleted with its creator.',
       'error.unsupported': 'Permanent deletion is not supported by the active session store.',
       'error.releaseTimeout': 'The session is still held by another operation; try again shortly.',
       'error.notFound': 'The session no longer exists.',
       'error.owned': 'Another process holds this session; close it there and try again.',
-      'error.failed': 'The deletion failed.',
+      'error.failed': 'The operation failed.',
     };
 
     const ZH = {
       open: '会话管理',
-      'menu.deleteSession': '删除会话',
       title: '会话管理',
-      subtitle: '查看未归档与已归档会话，以及归属它们的隐藏子代理/侧会话。删除会永久移除历史记录，且无法恢复。',
       tabsLabel: '会话类别',
       'tab.unarchived': '会话',
       'tab.archived': '已归档会话',
@@ -95,47 +71,27 @@ window.__ModuleLoader__.load({
       'badge.archived': '已归档',
       'badge.running': '运行中',
       ungrouped: '未分组',
+      'group.count': '{count} 个会话',
       parent: '创建者：{name}',
       parentUnknown: '创建者：{id}',
       parentMissing: '创建者已不存在',
       descendants: '还会同时删除 {count} 个后代会话',
       delete: '删除',
       unarchive: '取消归档',
-      'delete.all': '删除可删除项（{count}）',
-      'delete.title': '删除会话',
-      'delete.subtitle': '永久删除这个会话及其子代理/侧会话后代。此操作不可恢复。',
-      'delete.loading': '正在检查会话…',
-      'delete.missing': '这个会话已不存在。',
-      'delete.confirmTitle': '删除“{title}”？',
-      'delete.confirmBody': '它的历史记录将被永久移除。',
-      deleting: '正在删除…',
       close: '关闭',
       expand: '展开',
       collapse: '收起',
-      cancel: '取消',
-      'confirm.title': '删除 {count} 个会话？',
-      'confirm.body': '它们的历史记录将被永久移除。',
-      'confirm.more': '…以及另外 {count} 个',
-      'confirm.descendants': '同时会删除 {count} 个子代理/侧会话后代。',
-      'confirm.running': '其中 {count} 个正在运行，删除会先停止它们的工作。',
-      'confirm.irreversible': '此操作无法恢复。',
-      'confirm.delete': '确认删除',
-      'blocked.creator': '不可单独删除',
-      'blocked.unsupported': '不可用',
       'blocked.creator.hint': '子代理会话只能随创建者会话一起删除。',
       'blocked.unsupported.hint': '当前会话存储不支持永久删除。',
-      deleted: '已删除 {count} 个会话。',
       unarchived: '已取消归档“{title}”。',
-      deleteError: '删除失败：{message}',
       unarchiveError: '取消归档失败：{message}',
-      deleteErrorMany: '{count} 个会话删除失败：{message}',
       unsupportedBanner: '当前会话存储不支持永久删除。',
       'error.creator': '子代理会话必须随创建者一起删除。',
       'error.unsupported': '当前会话存储不支持永久删除。',
       'error.releaseTimeout': '会话仍被其他操作占用，请稍后重试。',
       'error.notFound': '会话已不存在。',
       'error.owned': '另一个进程正在打开该会话，请先在那里关闭后重试。',
-      'error.failed': '删除失败。',
+      'error.failed': '操作失败。',
     };
 
     const CSS = `
@@ -165,7 +121,7 @@ window.__ModuleLoader__.load({
   pointer-events: auto;
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 900;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -196,7 +152,6 @@ window.__ModuleLoader__.load({
   box-shadow: var(--dsw-elevation-prominent);
   color: var(--dsw-alias-label-primary);
 }
-.dsm-dialog-narrow { width: min(460px, 100%); }
 .dsm-dialog:focus { outline: none; }
 .dsm-header {
   flex: none;
@@ -212,12 +167,6 @@ window.__ModuleLoader__.load({
   line-height: 24px;
   font-weight: 500;
   color: var(--dsw-alias-label-primary);
-}
-.dsm-subtitle {
-  margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--dsw-alias-label-secondary);
 }
 .dsm-close {
   flex: none;
@@ -295,7 +244,11 @@ window.__ModuleLoader__.load({
 .dsm-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
 }
 .dsm-group + .dsm-group {
   margin-top: 14px;
@@ -304,17 +257,17 @@ window.__ModuleLoader__.load({
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 4px 6px;
-  border: none;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-sm);
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
   font: inherit;
-  font-size: 11px;
-  line-height: 16px;
-  font-weight: 500;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -325,29 +278,53 @@ window.__ModuleLoader__.load({
   outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -2px;
 }
+.dsm-group-header[aria-expanded='false'] {
+  background: var(--dsw-alias-bg-layer-2);
+  border-color: var(--dsw-alias-border-l2);
+}
 .dsm-group-title {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 .dsm-group-name {
+  color: var(--dsw-alias-label-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .dsm-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
   font-size: 11px;
-  line-height: 16px;
-  color: var(--dsw-alias-label-tertiary);
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dsm-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--dsw-alias-border-l2);
 }
 .dsm-caret {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   color: inherit;
   transition: transform 150ms var(--ds-ease-in-out, ease);
 }
@@ -519,39 +496,6 @@ window.__ModuleLoader__.load({
   border-color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-border-l2));
   color: var(--dsw-alias-label-secondary);
 }
-.dsm-confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 4px 24px 18px;
-}
-.dsm-confirm-text {
-  margin: 0;
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-primary);
-}
-.dsm-confirm-list {
-  margin: 2px 0 0;
-  padding: 0 0 0 18px;
-  max-height: 132px;
-  overflow: auto;
-  font-size: 12px;
-  line-height: 20px;
-  color: var(--dsw-alias-label-secondary);
-}
-.dsm-confirm-list li {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.dsm-confirm-note {
-  margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-}
-.dsm-warning { color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-state-error-primary)); }
 `;
 
     function createPanelStore() {
@@ -633,8 +577,8 @@ window.__ModuleLoader__.load({
     function Caret(props) {
       return h('svg', {
         className: 'dsm-caret' + (props.collapsed ? ' dsm-caret-collapsed' : ''),
-        width: 12,
-        height: 12,
+        width: 14,
+        height: 14,
         viewBox: '0 0 12 12',
         fill: 'none',
         'aria-hidden': true,
@@ -718,6 +662,12 @@ window.__ModuleLoader__.load({
         void load();
       }, [open, load]);
 
+      const subscribeRemoved = props.subscribeRemoved;
+      useEffect(() => {
+        if (!open || typeof subscribeRemoved !== 'function') return undefined;
+        return subscribeRemoved(() => { void load(); });
+      }, [open, load, subscribeRemoved]);
+
       useLayoutEffect(() => {
         if (!open || loading) return;
         const target = restoreScroll.current;
@@ -752,16 +702,18 @@ window.__ModuleLoader__.load({
         if (!open) return undefined;
         const onKeyDown = (event) => {
           if (event.isComposing) return;
+          const dialog = dialogRef.current;
+          if (!dialog) return;
+          // The native delete confirmation opened from this dialog is another modal above us.
+          const otherModal = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')]
+            .some((element) => element !== dialog && !dialog.contains(element));
+          if (otherModal) return;
           if (event.key === 'Escape' && !event.defaultPrevented) {
             event.preventDefault();
             if (!busy) store.close();
             return;
           }
           if (event.key !== 'Tab') return;
-          const dialog = dialogRef.current;
-          if (!dialog) return;
-          const foreground = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].at(-1);
-          if (foreground !== undefined && foreground !== dialog) return;
           const items = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]')]
             .filter((element) => !element.closest('[hidden], [inert]'));
           if (items.length === 0) {
@@ -867,15 +819,8 @@ window.__ModuleLoader__.load({
         if (busy || loading || loadError !== null) return;
         if (typeof props.requestDeleteSession !== 'function') return;
         setNotice(null);
-        props.requestDeleteSession({
-          sessionId: row.sessionId,
-          title: rowTitle(row, t),
-          onDone: (count) => {
-            void load();
-            setNotice({ tone: 'success', key: 'deleted', params: { count: typeof count === 'number' ? count : 1 } });
-          },
-        });
-      }, [busy, load, loadError, loading, props, t]);
+        props.requestDeleteSession(row.sessionId);
+      }, [busy, loadError, loading, props]);
 
       const toggleGroup = useCallback((key) => {
         setCollapsedGroups((current) => {
@@ -1001,18 +946,22 @@ window.__ModuleLoader__.load({
                     h('button', { type: 'button', className: 'dsm-button', onClick: () => { void load(); } }, t('retry'))))
               : visibleGroups.length === 0
                 ? h('div', { className: 'dsm-empty' }, view === 'unarchived' ? t('empty.unarchived') : t('empty.archived'))
-                : visibleGroups.map((group) => h('div', { className: 'dsm-group', key: group.key },
+                : visibleGroups.map((group) => {
+                  const groupCollapsed = collapsedGroups.has(group.key);
+                  return h('div', { className: 'dsm-group', key: group.key },
                     h('button', {
                       type: 'button',
                       className: 'dsm-group-header',
-                      'aria-expanded': !collapsedGroups.has(group.key),
+                      'aria-expanded': !groupCollapsed,
                       onClick: () => toggleGroup(group.key),
                     },
                       h('span', { className: 'dsm-group-title' },
-                        h(Caret, { collapsed: collapsedGroups.has(group.key) }),
+                        h(Caret, { collapsed: groupCollapsed }),
                         h('span', { className: 'dsm-group-name' }, group.title)),
-                      h('span', { className: 'dsm-group-count' }, group.total)),
-                    !collapsedGroups.has(group.key) && h('div', { className: 'dsm-list' }, group.rows.map(({ row, depth }) => renderRow(row, depth)))))),
+                      h('span', { className: 'dsm-group-count' }, t('group.count', { count: group.total }))),
+                    !groupCollapsed && h('div', { className: 'dsm-group-body' },
+                      h('div', { className: 'dsm-list' }, group.rows.map(({ row, depth }) => renderRow(row, depth)))));
+                })),
         h('div', { className: 'dsm-footer' },
           h('div', { className: 'dsm-footer-spacer' }),
           h('button', {
@@ -1038,256 +987,8 @@ window.__ModuleLoader__.load({
         }, headerNode, listBody));
     }
 
-    function createDeleteStore() {
-      let pending = null;
-      const listeners = new Set();
-      const emit = () => {
-        for (const listener of [...listeners]) {
-          try { listener(); } catch (_error) { /* keep other subscribers alive */ }
-        }
-      };
-      return {
-        getSnapshot: () => pending,
-        request(payload) {
-          pending = payload;
-          emit();
-        },
-        close() {
-          if (pending === null) return;
-          pending = null;
-          emit();
-        },
-        subscribe(listener) {
-          listeners.add(listener);
-          return () => listeners.delete(listener);
-        },
-      };
-    }
-
-    function useDeletePending(store) {
-      const [pending, setPending] = useState(store.getSnapshot);
-      useEffect(() => store.subscribe(() => setPending(store.getSnapshot())), [store]);
-      return pending;
-    }
-
-    function DeleteIcon() {
-      return h('svg', {
-        width: 14,
-        height: 14,
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        'aria-hidden': true,
-        style: { display: 'block' },
-      },
-        h('path', { d: 'M4.5 7h15M9.5 7V5.2a1.2 1.2 0 0 1 1.2-1.2h2.6a1.2 1.2 0 0 1 1.2 1.2V7', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-        h('path', { d: 'M6.7 7l.8 11.2a1.6 1.6 0 0 0 1.6 1.5h6a1.6 1.6 0 0 0 1.6-1.5L17.3 7', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-        h('path', { d: 'M10.2 10.8v5M13.8 10.8v5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' }));
-    }
-
-    function DeleteSessionDialog(props) {
-      const t = typeof props.t === 'function' ? props.t : (key) => key;
-      const pending = useDeletePending(props.store);
-      const isOpen = pending !== null;
-      const dialogRef = useRef(null);
-      const previousFocus = useRef(null);
-      const [detail, setDetail] = useState(null);
-      const [loading, setLoading] = useState(false);
-      const [error, setError] = useState(null);
-      const [busy, setBusy] = useState(false);
-      const [notice, setNotice] = useState(null);
-
-      const load = useCallback(async (sessionId) => {
-        setLoading(true);
-        setError(null);
-        setDetail(null);
-        try {
-          const payload = await apiRequest('/sessions?sessionId=' + encodeURIComponent(sessionId));
-          const row = Array.isArray(payload.sessions) ? payload.sessions[0] : null;
-          if (!row) {
-            setError('missing');
-            return;
-          }
-          setDetail(row);
-        } catch (loadError) {
-          setError(loadError && loadError.message ? loadError.message : EN.loadError);
-        } finally {
-          setLoading(false);
-        }
-      }, []);
-
-      useEffect(() => {
-        if (pending === null) {
-          setDetail(null);
-          setError(null);
-          setNotice(null);
-          setBusy(false);
-          return;
-        }
-        setNotice(null);
-        void load(pending.sessionId);
-      }, [pending, load]);
-
-      useEffect(() => {
-        if (!isOpen) return undefined;
-        previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        const timer = window.setTimeout(() => {
-          const dialog = dialogRef.current;
-          if (!dialog) return;
-          const initial = dialog.querySelector('[data-dsm-delete-autofocus]') || dialog;
-          if (initial && typeof initial.focus === 'function') initial.focus();
-        }, 0);
-        return () => {
-          window.clearTimeout(timer);
-          const target = previousFocus.current;
-          previousFocus.current = null;
-          if (target && target.isConnected && typeof target.focus === 'function') {
-            try { target.focus({ preventScroll: true }); } catch (_error) { /* ignore */ }
-          }
-        };
-      }, [isOpen]);
-
-      useEffect(() => {
-        if (!isOpen) return undefined;
-        const onKeyDown = (event) => {
-          if (event.isComposing) return;
-          if (event.key === 'Escape' && !event.defaultPrevented) {
-            event.preventDefault();
-            if (!busy) props.store.close();
-            return;
-          }
-          if (event.key !== 'Tab') return;
-          const dialog = dialogRef.current;
-          if (!dialog) return;
-          const foreground = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].at(-1);
-          if (foreground !== undefined && foreground !== dialog) return;
-          const items = [...dialog.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]')]
-            .filter((element) => !element.closest('[hidden], [inert]'));
-          if (items.length === 0) {
-            event.preventDefault();
-            dialog.focus();
-            return;
-          }
-          const first = items[0];
-          const last = items[items.length - 1];
-          if (!dialog.contains(document.activeElement)) {
-            event.preventDefault();
-            first.focus();
-          } else if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-          }
-        };
-        document.addEventListener('keydown', onKeyDown, true);
-        return () => document.removeEventListener('keydown', onKeyDown, true);
-      }, [busy, isOpen, props.store]);
-
-      const executeDelete = useCallback(async () => {
-        if (!pending || busy || loading || error !== null || !detail || !detail.deletable) return;
-        setBusy(true);
-        setNotice(null);
-        try {
-          const payload = await apiRequest('/delete', {
-            method: 'POST',
-            body: JSON.stringify({ sessionIds: [pending.sessionId] }),
-          });
-          const result = Array.isArray(payload.results) ? payload.results[0] : null;
-          if (result && result.error) {
-            setNotice({ tone: 'error', key: 'deleteError', params: { message: localizedError(t, result.error) } });
-            return;
-          }
-          const deletedCount = result && Array.isArray(result.deleted) ? result.deleted.length : 1;
-          if (typeof props.onDeleted === 'function') props.onDeleted(deletedCount);
-          if (typeof pending.onDone === 'function') pending.onDone(deletedCount);
-          props.store.close();
-        } catch (deleteError) {
-          setNotice({ tone: 'error', key: 'deleteError', params: { message: localizedError(t, deleteError) } });
-        } finally {
-          setBusy(false);
-        }
-      }, [busy, detail, error, loading, pending, props, t]);
-
-      if (!isOpen) return null;
-
-      const row = detail;
-      const blockedHint = row && !row.deletable
-        ? row.blockedReason === 'creator' ? t('blocked.creator.hint') : t('blocked.unsupported.hint')
-        : null;
-      const title = (row && row.title) || pending.title || t('untitled');
-      const canDelete = !busy && !loading && error === null && row !== null && row.deletable;
-      const noticeNode = notice === null ? null : h('div', {
-        className: 'dsm-notice dsm-notice-error',
-        role: 'alert',
-      }, t(notice.key, notice.params || {}));
-
-      const headerNode = h('div', { className: 'dsm-header' },
-        h('h2', { id: 'dsm-delete-title', className: 'dsm-title' }, t('delete.title')),
-        h('button', {
-          type: 'button',
-          className: 'dsm-close',
-          'aria-label': t('close'),
-          disabled: busy,
-          onClick: () => { if (!busy) props.store.close(); },
-        }, '×'));
-
-      const bodyNode = h('div', { className: 'dsm-confirm' },
-        noticeNode,
-        loading
-          ? h('div', { className: 'dsm-empty', role: 'status' }, t('delete.loading'))
-          : error !== null
-            ? h('div', { className: 'dsm-empty', role: 'alert' }, error === 'missing' ? t('delete.missing') : t('loadErrorDetail', { message: error }))
-            : row === null
-              ? h('div', { className: 'dsm-empty' }, t('delete.missing'))
-              : h(React.Fragment, null,
-                  h('h3', { className: 'dsm-confirm-text' }, t('delete.confirmTitle', { title })),
-                  h('div', { className: 'dsm-row-meta' },
-                    row.origin && h('span', { className: 'dsm-badge dsm-badge-origin' },
-                      row.origin === 'subagent' ? t('origin.subagent') : row.origin === 'side' ? t('origin.side') : row.origin),
-                    row.archived && h('span', { className: 'dsm-badge' }, t('badge.archived')),
-                    row.running && h('span', { className: 'dsm-badge dsm-badge-running' }, t('badge.running')),
-                    h('span', null, row.workspaceTitle || t('ungrouped')),
-                    row.parentSessionId && h('span', null, row.parentTitle ? t('parent', { name: row.parentTitle }) : t('parentMissing'))),
-                  row.descendantCount > 0 && h('p', { className: 'dsm-confirm-note' }, t('confirm.descendants', { count: row.descendantCount })),
-                  row.running && h('p', { className: 'dsm-confirm-note dsm-warning' }, t('confirm.running', { count: 1 })),
-                  blockedHint && h('p', { className: 'dsm-confirm-note dsm-warning' }, blockedHint),
-                  h('p', { className: 'dsm-confirm-note' }, t('confirm.irreversible'))));
-
-      const footerNode = h('div', { className: 'dsm-footer' },
-        h('button', {
-          type: 'button',
-          className: 'dsm-button',
-          disabled: busy,
-          'data-dsm-delete-autofocus': '',
-          onClick: () => { if (!busy) props.store.close(); },
-        }, t('cancel')),
-        h('div', { className: 'dsm-footer-spacer' }),
-        h('button', {
-          type: 'button',
-          className: 'dsm-button dsm-button-danger',
-          disabled: !canDelete,
-          onClick: () => { void executeDelete(); },
-        }, busy ? t('deleting') : t('confirm.delete')));
-
-      return h('div', { className: 'dsm-root', role: 'presentation' },
-        h('div', {
-          className: 'dsm-mask',
-          'aria-hidden': true,
-          onClick: () => { if (!busy) props.store.close(); },
-        }),
-        h('div', {
-          ref: dialogRef,
-          className: 'dsm-dialog dsm-dialog-narrow',
-          role: 'dialog',
-          'aria-modal': 'true',
-          'aria-labelledby': 'dsm-delete-title',
-          tabIndex: -1,
-        }, headerNode, bodyNode, footerNode));
-    }
-
     return {
-      inject: ['slots', 'locale', 'contextMenus', 'workspaces'],
+      inject: ['slots', 'locale', 'workspaces', 'uiWorkspace', 'remote'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en: EN, zh: ZH }), 'session-manager: dictionaries');
         const style = document.createElement('style');
@@ -1295,11 +996,19 @@ window.__ModuleLoader__.load({
         style.textContent = CSS;
         document.head.appendChild(style);
         ctx.effect(() => () => style.remove(), 'session-manager: styles');
-        const t = ctx.locale.bind(NS);
         const store = createPanelStore();
-        const deleteStore = createDeleteStore();
         ctx.effect(() => () => store.close(), 'session-manager: close panel');
-        ctx.effect(() => () => deleteStore.close(), 'session-manager: close delete dialog');
+        const removedListeners = new Set();
+        ctx.effect(() => ctx.remote.$on('api-session/removed', () => {
+          for (const listener of [...removedListeners]) {
+            try { listener(); } catch (_error) { /* keep other subscribers alive */ }
+          }
+        }) || (() => {}), 'session-manager: deleted session notifications');
+        const subscribeRemoved = (listener) => {
+          removedListeners.add(listener);
+          return () => { removedListeners.delete(listener); };
+        };
+        const requestDeleteSession = (sessionId) => ctx.uiWorkspace.requestSessionDelete(sessionId);
         ctx.slots.inject('sidebar.workspaces.header.action', () => ctx.slots.register({
           name: 'sidebar.workspaces.header.action',
           id: 'session-manager.open',
@@ -1315,40 +1024,10 @@ window.__ModuleLoader__.load({
           inject: () => ({
             store,
             unarchiveSession: (sessionId) => ctx.workspaces.unarchiveSession(sessionId),
-            requestDeleteSession: (payload) => deleteStore.request(payload),
+            requestDeleteSession,
+            subscribeRemoved,
           }),
         }, ManagerDialog));
-        ctx.slots.inject('contextMenu.icon', () => ctx.slots.register({
-          name: 'contextMenu.icon',
-          key: 'session-manager.delete',
-        }, DeleteIcon));
-        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-          name: 'shell.overlay',
-          id: 'session-manager.delete-dialog',
-          order: 61,
-          locale: NS,
-          inject: () => ({
-            store: deleteStore,
-            onDeleted: (count) => {
-              try { ctx.contextMenus.notify(t('deleted', { count }), true); } catch (_error) { /* toast is optional */ }
-            },
-          }),
-        }, DeleteSessionDialog));
-        ctx.effect(() => ctx.contextMenus.register({
-          id: 'session-manager.delete',
-          target: 'session',
-          order: 700,
-          observe: () => [ctx.locale],
-          resolve: (target) => [{
-            id: 'delete',
-            label: t('menu.deleteSession'),
-            icon: { key: 'session-manager.delete' },
-            danger: true,
-            separatorBefore: true,
-            afterContent: true,
-            run: () => { deleteStore.request({ sessionId: target.sessionId, title: target.displayTitle }) },
-          }],
-        }), 'session-manager: delete menu');
       },
     };
   },
