@@ -1,6 +1,6 @@
 {
   "name": "@kakoyo/dsh-session-manager",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Review hidden, archived, and ordinary DeepSeek Harness sessions from the sidebar and unarchive them; deletion uses the native DSH session delete flow.",
   "license": "MIT",
